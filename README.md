@@ -26,11 +26,11 @@ HTML ファイル 1 つだけで動き、インストールやサーバーは要
 | 端末 | 動作 |
 |---|---|
 | Windows / Mac / Linux の Chrome・Edge | ✅ 動作確認済み（Windows 11 ＋ Chrome） |
-| Android の Chrome（最新版） | △ 動く見込み（未確認） |
+| Android の Chrome | ✅ 動作確認済み（Pixel 10 ＋ Android 17 ＋ Chrome 158） |
 | iPhone / iPad | ❌ 使えません |
 
 - **ブラウザ**：Web Serial API に対応した Chrome または Edge が必要です。Bluetooth で直接つなぐ機能（RFCOMM）は、パソコン版では Chrome 117 以降で使えます。
-- **Android**：Chrome が Web Serial と Bluetooth 経由のシリアル通信に対応し始めています。Chrome を最新版にしてお試しください。
+- **Android**：Chrome が Web Serial と Bluetooth 経由のシリアル通信に対応しています。古い Chrome では使えないことがあるので、最新版にしてお使いください。
 - **iPhone / iPad**：iOS・iPadOS のブラウザはすべて WebKit で動いていて、WebKit が Web Serial API に対応していないため使えません。Firefox と Safari も同じ理由で使えません。
 - **プリンター**：CASIO memopri MEP-B10。あらかじめ端末とペアリングしておいてください。
 - **インターネット接続**：QR コードを作るときだけ必要です。QR ライブラリを CDN から読み込みます。
