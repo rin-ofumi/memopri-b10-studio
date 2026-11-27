@@ -1,0 +1,881 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MEP-B10 ラベルスタジオ</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+:root{
+  --bg:#f4f5f7; --panel:#ffffff; --ink:#1d2330; --muted:#6b7280; --line:#d9dce3;
+  --accent:#2563eb; --accent-ink:#fff; --ok:#16a34a; --warn:#d97706; --err:#dc2626;
+  --tape:#fffdf3; --nonprint:#e9e4d2; --log:#0f172a; --log-ink:#cbd5e1;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#111318; --panel:#1a1d24; --ink:#e7e9ee; --muted:#9aa1ae; --line:#2c313b;
+    --accent:#60a5fa; --accent-ink:#0b1020; --nonprint:#3a382f; --log:#0b0e14;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI","Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header h1{font-size:16px;margin:0;margin-right:auto}
+.status{display:flex;align-items:center;gap:6px;color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:#9ca3af}
+.dot.on{background:var(--ok)} .dot.busy{background:var(--warn)}
+.wrap{max-width:1200px;margin:0 auto;padding:16px}
+.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:16px;min-width:0}
+section h2{font-size:14px;margin:0 0 10px}
+label{display:block;font-size:12px;color:var(--muted);margin:8px 0 3px}
+input[type=text],input[type=number],select,textarea{width:100%;padding:7px 8px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--ink);font:inherit}
+select option{background:var(--panel)}
+textarea{resize:vertical;min-height:72px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.check{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink);margin:6px 0}
+.checks{display:flex;flex-wrap:wrap;gap:4px 16px}
+button{padding:7px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+button.big{padding:10px 28px;font-size:15px}
+button.danger{color:var(--err);border-color:var(--err)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:none;border-radius:0;border-right:1px solid var(--line);padding:6px 10px}
+.seg button:last-child{border-right:none}
+.seg button.on{background:var(--accent);color:var(--accent-ink)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:-4px 0 10px}
+.tabs button{border:none;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted)}
+.tabs button.active{color:var(--ink);border-bottom-color:var(--accent)}
+.pane{display:none}.pane.active{display:block}
+.preview-wrap{overflow-x:auto;overflow-y:hidden;max-width:100%;padding:12px;border-radius:8px;border:1px solid var(--line);
+  background:repeating-linear-gradient(45deg,transparent 0 8px,rgba(127,127,127,.06) 8px 16px)}
+#preview{display:block;image-rendering:pixelated;touch-action:none;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+#preview.drawing{cursor:crosshair} #preview.moving{cursor:move}
+.meta{display:flex;flex-wrap:wrap;gap:16px;color:var(--muted);font-size:12px;margin-top:8px;align-items:center}
+.printbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px}
+.printbar .dens{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
+.printbar .dens select{width:auto}
+#pstatus{font-size:13px;color:var(--muted)}
+#pstatus.ok{color:var(--ok)} #pstatus.err{color:var(--err)} #pstatus.warn{color:var(--warn)}
+#log{background:var(--log);color:var(--log-ink);font:12px/1.45 Consolas,monospace;height:260px;overflow:auto;padding:8px;border-radius:8px;white-space:pre-wrap;word-break:break-all}
+#log .tx{color:#7dd3fc} #log .rx{color:#86efac} #log .err{color:#fca5a5} #log .warn{color:#fcd34d}
+.hint{font-size:12px;color:var(--muted);margin:6px 0 0}
+details.dev{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+details.dev summary{cursor:pointer;font-weight:600}
+details.dev h3{font-size:13px;margin:16px 0 4px}
+.hexrow{display:flex;gap:8px;margin-top:8px}.hexrow input{flex:1;font-family:Consolas,monospace}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>MEP-B10 ラベルスタジオ</h1>
+  <div class="status"><span class="dot" id="stDot"></span><span id="stText">未接続</span></div>
+  <button id="btnConnectBt" class="primary">Bluetoothで接続</button>
+  <button id="btnDisconnect" disabled>切断</button>
+</header>
+
+<div class="wrap">
+  <!-- プレビューと印刷 -->
+  <section>
+    <h2>プレビュー（印刷されるドットそのまま）</h2>
+    <div class="preview-wrap" id="previewWrap"><canvas id="preview"></canvas></div>
+    <div class="meta">
+      <span id="mSize"></span><span id="mMm"></span>
+      <span>拡大 <select id="zoom" style="width:auto;padding:2px 4px"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>6</option></select></span>
+      <span id="mHint"></span>
+    </div>
+    <div class="printbar">
+      <button class="primary big" id="btnPrint" disabled>印刷</button>
+      <button class="danger" id="btnStop" hidden>送信中止</button>
+      <span class="dens">濃度
+        <select id="density"><option value="0">最も薄い</option><option value="1">薄い</option><option value="2" selected>標準</option><option value="3">濃い</option><option value="4">最も濃い</option></select>
+      </span>
+      <span id="pstatus">Bluetoothで接続すると印刷できます。</span>
+    </div>
+  </section>
+
+  <div class="grid">
+    <!-- 入力 -->
+    <section>
+      <div class="tabs">
+        <button class="active" data-tab="pText">テキスト</button>
+        <button data-tab="pDraw">手書き</button>
+        <button data-tab="pQr">QRコード</button>
+      </div>
+
+      <div class="pane active" id="pText">
+        <label for="text">文字（改行した数だけ行になります）</label>
+        <textarea id="text" rows="3">メモプリテスト</textarea>
+        <div class="row">
+          <div>
+            <label>フォント</label>
+            <select id="font">
+              <option value='"Yu Gothic UI","Yu Gothic","Hiragino Sans",sans-serif'>ゴシック</option>
+              <option value='"BIZ UDPGothic","Meiryo",sans-serif'>UDゴシック</option>
+              <option value='"Yu Mincho","Hiragino Mincho ProN",serif'>明朝</option>
+              <option value='"HG丸ｺﾞｼｯｸM-PRO","Hiragino Maru Gothic ProN",sans-serif'>丸ゴシック</option>
+              <option value='Consolas,"MS Gothic",monospace'>等幅</option>
+            </select>
+          </div>
+          <div>
+            <label>文字の大きさ</label>
+            <select id="sizeMode"><option value="auto">自動（行数に合わせる）</option><option value="manual">指定（ドット）</option></select>
+          </div>
+        </div>
+        <div class="row">
+          <div id="fillBox">
+            <label>行の高さに対する大きさ <span id="fillVal">90</span>%</label>
+            <input type="range" id="fill" min="40" max="110" value="90">
+          </div>
+          <div id="sizeBox" hidden>
+            <label>文字の高さ (ドット・8ドット≒1mm)</label>
+            <input type="number" id="sizePx" value="40" min="8" max="128">
+          </div>
+          <div>
+            <label>行間 <span id="lsVal">100</span>%</label>
+            <input type="range" id="lineSpace" min="80" max="150" value="100">
+          </div>
+        </div>
+        <label>横の揃え</label>
+        <div class="seg" data-for="align">
+          <button data-v="left">左</button><button data-v="center" class="on">中央</button><button data-v="right">右</button>
+        </div>
+        <input type="hidden" id="align" value="center">
+        <label>縦の位置</label>
+        <div class="seg" data-for="valign">
+          <button data-v="top">上付け</button><button data-v="middle" class="on">中央</button><button data-v="bottom">下付け</button>
+        </div>
+        <input type="hidden" id="valign" value="middle">
+        <label>装飾</label>
+        <div class="checks">
+          <div class="check"><input type="checkbox" id="bold" checked><span>太字</span></div>
+          <div class="check"><input type="checkbox" id="italic"><span>斜体</span></div>
+          <div class="check"><input type="checkbox" id="underline"><span>下線</span></div>
+          <div class="check"><input type="checkbox" id="invert"><span>白黒反転</span></div>
+        </div>
+        <label>文字間隔 <span id="lsp">0</span> ドット</label>
+        <input type="range" id="letterSp" min="-4" max="16" value="0">
+      </div>
+
+      <div class="pane" id="pDraw">
+        <p class="hint" style="margin-top:0">上のプレビューに直接描きます（マウス・タッチ・ペン対応）。テキストやQRと重ねて描けます。</p>
+        <label>描画エリアの長さ (mm)</label>
+        <input type="number" id="drawLenMm" value="40" min="5" max="400">
+        <div class="row">
+          <div>
+            <label>道具</label>
+            <div class="seg" data-for="tool"><button data-v="pen" class="on">ペン</button><button data-v="eraser">消しゴム</button></div>
+            <input type="hidden" id="tool" value="pen">
+          </div>
+          <div>
+            <label>太さ <span id="penVal">3</span> ドット</label>
+            <input type="range" id="pen" min="1" max="16" value="3">
+          </div>
+        </div>
+        <div class="btns">
+          <button id="btnUndo">元に戻す</button>
+          <button id="btnClearDraw" class="danger">手書きを消去</button>
+        </div>
+      </div>
+
+      <div class="pane" id="pQr">
+        <div class="check"><input type="checkbox" id="qrOn"><span>QRコードを入れる</span></div>
+        <label for="qrText">内容（URL・文字）</label>
+        <input type="text" id="qrText" value="https://example.com">
+        <div class="row">
+          <div>
+            <label>配置</label>
+            <select id="qrPos">
+              <option value="left">左端（文字はその右）</option>
+              <option value="right">右端（文字はその左）</option>
+              <option value="free">自由な位置（重ねる）</option>
+            </select>
+          </div>
+          <div>
+            <label>大きさ</label>
+            <select id="qrScale"><option value="0">印字高さいっぱい</option><option value="1">1ドット/マス</option><option value="2">2ドット/マス</option><option value="3">3ドット/マス</option><option value="4">4ドット/マス</option></select>
+          </div>
+        </div>
+        <div class="row" id="qrFreeBox" hidden>
+          <div><label>左端からの位置 (mm)</label><input type="number" id="qrXmm" value="0" min="0" step="0.5"></div>
+          <div><label>縦の位置</label><select id="qrV"><option value="top">上</option><option value="middle" selected>中央</option><option value="bottom">下</option></select></div>
+        </div>
+        <div class="row">
+          <div><label>誤り訂正</label><select id="qrEc"><option>L</option><option selected>M</option><option>Q</option><option>H</option></select></div>
+          <div></div>
+        </div>
+        <p class="hint">このタブを開いている間は、プレビュー上でQRをドラッグして位置を決められます（自動で「自由な位置」になります）。</p>
+        <p class="hint" id="qrInfo"></p>
+      </div>
+    </section>
+
+    <!-- ラベル設定 -->
+    <section>
+      <h2>ラベル設定</h2>
+      <label>印字高さ</label>
+      <select id="printH">
+        <option value="64">64ドット（約8mm）</option>
+        <option value="96" selected>96ドット（約12mm）</option>
+        <option value="128">128ドット（約16mm）</option>
+      </select>
+      <label>長さ</label>
+      <select id="lenMode"><option value="auto">内容に合わせる</option><option value="fixed">長さを指定</option></select>
+      <div id="lenBox" hidden>
+        <label>長さ (mm)</label><input type="number" id="lenMm" value="40" min="5" max="400">
+      </div>
+      <label>前後の余白 (mm)</label>
+      <input type="number" id="padMm" value="1" min="0" max="20" step="0.5">
+      <label>白黒しきい値 <span id="thVal">128</span></label>
+      <input type="range" id="th" min="30" max="230" value="128">
+      <div class="btns"><button id="btnResetSettings">設定を初期値に戻す</button></div>
+    </section>
+  </div>
+
+  <!-- 開発者向け -->
+  <details class="dev">
+    <summary>開発者向け（通信設定・診断・ログ）</summary>
+
+    <h3>位置</h3>
+    <label>上下位置の補正 <span id="offVal">0</span> ドット（＋で下へ・8ドット≒1mm）</label>
+    <input type="range" id="offAdj" min="-32" max="32" value="0">
+    <div class="check"><input type="checkbox" id="flipV"><span>上下を反転して送る</span></div>
+
+    <h3>通信</h3>
+    <div class="row3">
+      <div>
+        <label>送り方</label>
+        <select id="sendMode">
+          <option value="adaptive" selected>返事が止まるまで待つ</option>
+          <option value="handshake">決まったバイト数を待つ</option>
+          <option value="stream">応答を待たない</option>
+        </select>
+      </div>
+      <div><label>応答待ち (ms)</label><input type="number" id="rxMs" value="2000" min="100" step="100"></div>
+      <div><label>送信間隔 (ms)</label><input type="number" id="gapMs" value="50" min="0" step="10"></div>
+    </div>
+    <div class="row3">
+      <div><label>最大長 (mm・暴走防止)</label><input type="number" id="maxMm" value="300" min="10"></div>
+      <div><label>末尾送り (ドット)</label><input type="number" id="feed" value="0" min="0" max="400"></div>
+      <div><label>余白コード</label><select id="ws"><option value="0">0 追加なし（最小）</option><option value="1">1 前に余白を追加</option><option value="2">2 後ろに余白を追加</option></select></div>
+    </div>
+    <div class="row3">
+      <div><label>ボーレート</label><input type="number" id="baud" value="9600"></div>
+      <div></div><div></div>
+    </div>
+    <div class="checks">
+      <div class="check"><input type="checkbox" id="useEscZ"><span>ESC Z / ENQ / ACK も送る（B10は無反応）</span></div>
+      <div class="check"><input type="checkbox" id="useEscF" checked><span>ESC F 照会も送る</span></div>
+      <div class="check"><input type="checkbox" id="strict" checked><span>重要な応答が無ければ中止</span></div>
+      <div class="check"><input type="checkbox" id="dtr" checked><span>接続時に DTR/RTS をオン</span></div>
+    </div>
+
+    <h3>診断</h3>
+    <div class="btns">
+      <button id="btnStepDiag" disabled>1コマンドずつ診断（印刷しない）</button>
+      <button id="btnConnectCom">COMポートで接続（予備）</button>
+      <button id="btnDry">送信内容をログに表示</button>
+      <button id="btnBin">送信データを.binで保存</button>
+    </div>
+    <div class="hexrow">
+      <input type="text" id="hexIn" placeholder="16進で送信 例: 1B 49">
+      <button id="btnHex" disabled>送信</button>
+    </div>
+
+    <h3>ログ</h3>
+    <div id="log"></div>
+    <div class="btns"><button id="btnClearLog">ログを消去</button></div>
+  </details>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const DPI = 200, PX_PER_MM = DPI / 25.4, HEAD_DOTS = 128, BYTES_PER_LINE = 16, MAX_W = 4000;
+const SPP_UUID = '00001101-0000-1000-8000-00805f9b34fb';
+const STORE_KEY = 'mepB10.settings.v2';
+
+/* ---------- ログと状態表示 ---------- */
+function log(msg, cls = '') {
+  const t = new Date();
+  const ts = t.toTimeString().slice(0, 8) + '.' + String(t.getMilliseconds()).padStart(3, '0');
+  const div = document.createElement('div');
+  if (cls) div.className = cls;
+  div.textContent = `[${ts}] ${msg}`;
+  $('log').appendChild(div);
+  $('log').scrollTop = $('log').scrollHeight;
+}
+function status(msg, cls = '') {
+  $('pstatus').textContent = msg;
+  $('pstatus').className = cls;
+  log(msg, cls === 'ok' ? 'rx' : cls);
+}
+const hex = (b, max = 24) => {
+  const a = Array.from(b);
+  const s = a.slice(0, max).map(v => v.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+  return a.length > max ? `${s} … (${a.length}B)` : s;
+};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- シリアル接続 ---------- */
+const link = {
+  port: null, reader: null, writer: null, rx: [], notify: [], open: false,
+  async connect(kind) {
+    if (!('serial' in navigator)) throw new Error('このブラウザは Web Serial API に対応していません（Chrome / Edge を使ってください）');
+    this.port = kind === 'bt'
+      ? await navigator.serial.requestPort({ allowedBluetoothServiceClassIds: [SPP_UUID], filters: [{ bluetoothServiceClassId: SPP_UUID }] })
+      : await navigator.serial.requestPort();
+    log(`ポート情報: ${JSON.stringify(this.port.getInfo ? this.port.getInfo() : {})}`);
+    await this.port.open({ baudRate: Number($('baud').value) || 9600, bufferSize: 8192 });
+    if ($('dtr').checked && this.port.setSignals) {
+      try { await this.port.setSignals({ dataTerminalReady: true, requestToSend: true }); }
+      catch (e) { log(`DTR/RTS 設定不可: ${e.message}`, 'warn'); }
+    }
+    this.writer = this.port.writable.getWriter();
+    this.rx = [];
+    this.open = true;
+    this.readLoop();
+  },
+  async readLoop() {
+    try {
+      this.reader = this.port.readable.getReader();
+      while (this.open) {
+        const { value, done } = await this.reader.read();
+        if (done) break;
+        if (value && value.length) {
+          log(`RX ← ${hex(value, 64)}`, 'rx');
+          this.rx.push(...value);
+          this.notify.splice(0).forEach(f => f());
+        }
+      }
+    } catch (e) {
+      if (this.open) log(`受信エラー: ${e.message}`, 'err');
+    } finally {
+      try { this.reader && this.reader.releaseLock(); } catch {}
+      this.reader = null;
+    }
+  },
+  async write(bytes) { await this.writer.write(bytes); },
+  async waitRx(n, ms) {
+    const end = Date.now() + ms;
+    while (this.rx.length < n && Date.now() < end) {
+      await new Promise(res => { const t = setTimeout(res, end - Date.now()); this.notify.push(() => { clearTimeout(t); res(); }); });
+    }
+    return this.rx.splice(0, Math.min(n, this.rx.length));
+  },
+  /** 最初の1バイトを firstMs まで待ち、その後 quietMs 何も来なくなるまで集める */
+  async waitQuiet(firstMs, quietMs) {
+    const start = Date.now();
+    let lastLen = -1, lastChange = Date.now();
+    while (true) {
+      const now = Date.now();
+      if (this.rx.length !== lastLen) { lastLen = this.rx.length; lastChange = now; }
+      if (this.rx.length === 0 && now - start >= firstMs) break;
+      if (this.rx.length > 0 && now - lastChange >= quietMs) break;
+      await new Promise(res => { const t = setTimeout(res, 20); this.notify.push(() => { clearTimeout(t); res(); }); });
+    }
+    return this.rx.splice(0, this.rx.length);
+  },
+  async disconnect() {
+    this.open = false;
+    try { if (this.reader) await this.reader.cancel(); } catch {}
+    try { if (this.writer) { this.writer.releaseLock(); this.writer = null; } } catch {}
+    try { if (this.port) await this.port.close(); } catch (e) { log(`切断時の警告: ${e.message}`, 'warn'); }
+    this.port = null;
+  },
+};
+
+/* ---------- 設定の保存と復元 ---------- */
+const NO_SAVE = new Set(['hexIn']);
+const savable = () => Array.from(document.querySelectorAll('input[id],select[id],textarea[id]')).filter(el => !NO_SAVE.has(el.id));
+const DEFAULTS = {};
+savable().forEach(el => { DEFAULTS[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
+function saveSettings() {
+  const o = {};
+  savable().forEach(el => { o[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(o)); } catch {}
+}
+function applySettings(o) {
+  savable().forEach(el => {
+    if (!(el.id in o)) return;
+    if (el.type === 'checkbox') el.checked = !!o[el.id]; else el.value = o[el.id];
+  });
+  syncUi();
+}
+function loadSettings() {
+  try {
+    const s = localStorage.getItem(STORE_KEY);
+    if (s) { applySettings(JSON.parse(s)); return; }
+    const oldOff = localStorage.getItem('mepB10.offAdj'); // 旧版の上下補正を引き継ぐ
+    if (oldOff !== null) $('offAdj').value = oldOff;
+  } catch {}
+  syncUi();
+}
+
+/* ---------- 描画 ---------- */
+const preview = $('preview');
+const pctx = preview.getContext('2d');
+const work = document.createElement('canvas');
+const wctx = work.getContext('2d', { willReadFrequently: true });
+const drawLayer = document.createElement('canvas');
+drawLayer.width = MAX_W; drawLayer.height = HEAD_DOTS;
+const dctx = drawLayer.getContext('2d', { willReadFrequently: true });
+let current = null; // {w, h, mono, qrRect}
+const undoStack = [];
+let drawExtentCache = 0;
+
+function qrMatrix() {
+  if (!$('qrOn').checked) return null;
+  if (typeof qrcode === 'undefined') { $('qrInfo').textContent = 'QRライブラリを読み込めませんでした（インターネット接続を確認してください）'; return null; }
+  try {
+    qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+    const q = qrcode(0, $('qrEc').value);
+    q.addData($('qrText').value || ' ', 'Byte');
+    q.make();
+    const n = q.getModuleCount(), m = [];
+    for (let r = 0; r < n; r++) { m.push([]); for (let c = 0; c < n; c++) m[r].push(q.isDark(r, c)); }
+    return m;
+  } catch (e) {
+    $('qrInfo').textContent = `QRを作れません: ${e.message || e}`;
+    return null;
+  }
+}
+
+function fontString(px) {
+  return `${$('italic').checked ? 'italic ' : ''}${$('bold').checked ? '700 ' : ''}${px}px ${$('font').value}`;
+}
+/** 「漢」の字面の高さが glyphH ドットになるフォントサイズ */
+function fontPxForGlyph(glyphH) {
+  wctx.font = fontString(100);
+  wctx.textBaseline = 'alphabetic';
+  const m = wctx.measureText('漢');
+  const h = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) || 100;
+  return Math.max(4, glyphH * 100 / h);
+}
+function measureLine(text, letterSp) {
+  const m = wctx.measureText(text);
+  return { w: Math.ceil(m.width + Math.max(0, text.length - 1) * letterSp), asc: m.actualBoundingBoxAscent, desc: m.actualBoundingBoxDescent };
+}
+function drawLine(text, x, y, align, letterSp, width) {
+  if (!letterSp) { wctx.textAlign = align; wctx.fillText(text, x, y); return; }
+  let cx = align === 'left' ? x : align === 'right' ? x - width : x - width / 2;
+  wctx.textAlign = 'left';
+  for (const ch of text) { wctx.fillText(ch, cx, y); cx += wctx.measureText(ch).width + letterSp; }
+}
+
+function computeDrawExtent() {
+  const d = dctx.getImageData(0, 0, drawLayer.width, drawLayer.height).data;
+  let maxX = -1;
+  for (let y = 0; y < drawLayer.height; y++)
+    for (let x = drawLayer.width - 1; x > maxX; x--)
+      if (d[(y * drawLayer.width + x) * 4 + 3] > 0) { maxX = x; break; }
+  drawExtentCache = maxX + 1;
+}
+
+function render() {
+  const H = Number($('printH').value);
+  const pad = Math.round(Number($('padMm').value) * PX_PER_MM);
+  const letterSp = Number($('letterSp').value);
+  const align = $('align').value, valign = $('valign').value;
+  const inset = 0;
+  const IH = H;
+
+  // --- QR ---
+  const qr = qrMatrix();
+  let qrScale = 0, qrSize = 0;
+  if (qr) {
+    const maxScale = Math.max(1, Math.floor(IH / qr.length));
+    qrScale = Number($('qrScale').value) ? Math.min(maxScale, Number($('qrScale').value)) : maxScale;
+    qrSize = qr.length * qrScale;
+    $('qrInfo').textContent = `${qr.length}×${qr.length} マス、1マス ${qrScale} ドット（${(qrSize / PX_PER_MM).toFixed(1)}mm角）` +
+      (qrScale < 2 ? '　※1ドット/マスは読み取りにくいので、内容を短くするか印字高さを上げてください' : '');
+  } else if (!$('qrOn').checked) $('qrInfo').textContent = '';
+  const qrMode = $('qrPos').value;
+
+  // --- テキスト行 ---
+  const raw = $('text').value.replace(/\r/g, '');
+  const lines = raw.length ? raw.split('\n') : [];
+  const n = lines.length;
+  let glyphH, slotH;
+  if ($('sizeMode').value === 'manual') {
+    glyphH = Math.max(4, Number($('sizePx').value) || 32);
+    slotH = glyphH * Number($('lineSpace').value) / 100 * 1.15;
+  } else {
+    slotH = n ? IH / n : IH;
+    glyphH = slotH * Number($('fill').value) / 100 / (Number($('lineSpace').value) / 100);
+  }
+  const fontPx = fontPxForGlyph(glyphH);
+  wctx.font = fontString(fontPx);
+  const metrics = lines.map(t => measureLine(t, letterSp));
+  const textW = metrics.reduce((a, m) => Math.max(a, m.w), 0);
+
+  // --- 長さ ---
+  const gap = Math.round(1.5 * PX_PER_MM);
+  const sideQr = qr && qrMode !== 'free';
+  const contentW = textW + (sideQr ? qrSize + (textW ? gap : 0) : 0) + inset * 2;
+  const qrFreeX = Math.round(Number($('qrXmm').value) * PX_PER_MM);
+  let W;
+  if ($('lenMode').value === 'fixed') {
+    W = Math.round(Number($('lenMm').value) * PX_PER_MM);
+  } else {
+    const drawMin = (drawExtentCache > 0 || isTab('pDraw')) ? Math.round(Number($('drawLenMm').value) * PX_PER_MM) : 0;
+    W = Math.max(contentW + pad * 2, drawExtentCache, drawMin, qr && qrMode === 'free' ? qrFreeX + qrSize + pad : 0, Math.round(5 * PX_PER_MM));
+  }
+  W = Math.max(8, Math.min(W, MAX_W));
+
+  work.width = W; work.height = H;
+  wctx.fillStyle = '#fff'; wctx.fillRect(0, 0, W, H);
+  wctx.fillStyle = '#000';
+
+  // --- テキスト領域とQR配置 ---
+  const L = pad + inset, R = W - pad - inset;
+  let tx0 = L, tx1 = R, qrRect = null;
+  if (qr) {
+    let qx, qy;
+    if (qrMode === 'left') { qx = L; tx0 = L + qrSize + gap; qy = Math.floor((H - qrSize) / 2); }
+    else if (qrMode === 'right') { qx = R - qrSize; tx1 = qx - gap; qy = Math.floor((H - qrSize) / 2); }
+    else {
+      qx = Math.min(qrFreeX, W - qrSize);
+      const v = $('qrV').value;
+      qy = v === 'top' ? inset : v === 'bottom' ? H - inset - qrSize : Math.floor((H - qrSize) / 2);
+    }
+    qrRect = { x: qx, y: qy, s: qrSize };
+  }
+  // 長さ自動のときは、文字の塊を先頭側に置く（QRや手書きで後ろが延びても前の余白は増えない）
+  if ($('lenMode').value === 'auto') tx1 = Math.min(tx1, tx0 + textW);
+
+  // --- 文字 ---
+  wctx.font = fontString(fontPx);
+  wctx.textBaseline = 'alphabetic';
+  const blockH = slotH * n;
+  const blockTop = valign === 'top' ? inset : valign === 'bottom' ? H - inset - blockH : (H - blockH) / 2;
+  const x = align === 'left' ? tx0 : align === 'right' ? tx1 : (tx0 + tx1) / 2;
+  const ulTh = Math.max(1, Math.round(glyphH * 0.07));
+  lines.forEach((t, i) => {
+    if (!t) return;
+    const m = metrics[i];
+    const sTop = blockTop + slotH * i;
+    const gh = m.asc + m.desc;
+    const top = valign === 'top' ? sTop : valign === 'bottom' ? sTop + slotH - gh : sTop + (slotH - gh) / 2;
+    const y = Math.round(top + m.asc);
+    drawLine(t, x, y, align, letterSp, m.w);
+    if ($('underline').checked) {
+      const lx = align === 'left' ? x : align === 'right' ? x - m.w : x - m.w / 2;
+      wctx.fillRect(Math.round(lx), Math.min(H - ulTh, y + Math.max(1, Math.round(m.desc)) + 1), m.w, ulTh);
+    }
+  });
+
+  // --- QR（周りを白抜きして描く） ---
+  if (qrRect) {
+    wctx.fillStyle = '#fff';
+    wctx.fillRect(qrRect.x - qrScale, qrRect.y - qrScale, qrSize + qrScale * 2, qrSize + qrScale * 2);
+    wctx.fillStyle = '#000';
+    for (let r = 0; r < qr.length; r++)
+      for (let c = 0; c < qr.length; c++)
+        if (qr[r][c]) wctx.fillRect(qrRect.x + c * qrScale, qrRect.y + r * qrScale, qrScale, qrScale);
+  }
+
+  // --- 手書き ---
+  wctx.drawImage(drawLayer, 0, 0);
+
+  // --- 2値化・反転・枠線 ---
+  const th = Number($('th').value);
+  const img = wctx.getImageData(0, 0, W, H).data;
+  const mono = new Uint8Array(W * H);
+  const inv = $('invert').checked;
+  for (let i = 0; i < W * H; i++) {
+    const lum = 0.299 * img[i * 4] + 0.587 * img[i * 4 + 1] + 0.114 * img[i * 4 + 2];
+    mono[i] = (lum < th) !== inv ? 1 : 0;
+  }
+  current = { w: W, h: H, mono, qrRect };
+  paintPreview();
+}
+
+function paintPreview() {
+  const { w, h, mono } = current;
+  const z = Number($('zoom').value);
+  const margin = Math.round((HEAD_DOTS - h) / 2);
+  preview.width = w * z; preview.height = (h + margin * 2) * z;
+  const css = getComputedStyle(document.documentElement);
+  pctx.fillStyle = css.getPropertyValue('--nonprint').trim() || '#e9e4d2';
+  pctx.fillRect(0, 0, preview.width, preview.height);
+  pctx.fillStyle = css.getPropertyValue('--tape').trim() || '#fffdf3';
+  pctx.fillRect(0, margin * z, w * z, h * z);
+  pctx.fillStyle = '#111';
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      if (mono[y * w + x]) pctx.fillRect(x * z, (y + margin) * z, z, z);
+  preview.dataset.margin = margin;
+  $('mSize').textContent = `${w} × ${h} ドット`;
+  $('mMm').textContent = `長さ ${(w / PX_PER_MM).toFixed(1)}mm × 印字高さ ${(h / PX_PER_MM).toFixed(1)}mm`;
+}
+
+/* ---------- プレビュー上の操作（手書き・QR移動） ---------- */
+const isTab = id => $(id).classList.contains('active');
+let drawing = false, dragQr = null, last = null;
+function toLabel(e) {
+  const r = preview.getBoundingClientRect();
+  const z = Number($('zoom').value);
+  return { x: (e.clientX - r.left) * (preview.width / r.width) / z, y: (e.clientY - r.top) * (preview.height / r.height) / z - Number(preview.dataset.margin || 0) };
+}
+preview.addEventListener('pointerdown', e => {
+  const p = toLabel(e);
+  if (isTab('pDraw')) {
+    preview.setPointerCapture(e.pointerId);
+    undoStack.push(dctx.getImageData(0, 0, drawLayer.width, drawLayer.height));
+    if (undoStack.length > 30) undoStack.shift();
+    drawing = true; last = p; stroke(p);
+  } else if (isTab('pQr') && current.qrRect) {
+    preview.setPointerCapture(e.pointerId);
+    const q = current.qrRect;
+    dragQr = { dx: p.x - q.x };
+    if ($('qrPos').value !== 'free') { $('qrPos').value = 'free'; syncUi(); }
+    moveQr(p);
+  }
+});
+preview.addEventListener('pointermove', e => {
+  if (drawing) stroke(toLabel(e));
+  else if (dragQr) moveQr(toLabel(e));
+});
+['pointerup', 'pointercancel'].forEach(ev => preview.addEventListener(ev, () => {
+  if (drawing) { computeDrawExtent(); render(); }
+  if (dragQr) saveSettings();
+  drawing = false; dragQr = null; last = null;
+}));
+function moveQr(p) {
+  const x = Math.max(0, p.x - dragQr.dx);
+  $('qrXmm').value = (x / PX_PER_MM).toFixed(1);
+  render();
+}
+function stroke(p) {
+  dctx.save();
+  dctx.globalCompositeOperation = $('tool').value === 'eraser' ? 'destination-out' : 'source-over';
+  dctx.strokeStyle = '#000'; dctx.lineWidth = Number($('pen').value); dctx.lineCap = 'round'; dctx.lineJoin = 'round';
+  dctx.beginPath(); dctx.moveTo(last.x, last.y); dctx.lineTo(p.x, p.y); dctx.stroke();
+  dctx.restore();
+  last = p;
+  drawExtentCache = Math.max(drawExtentCache, Math.ceil(p.x + Number($('pen').value)));
+  render();
+}
+$('btnUndo').onclick = () => { const s = undoStack.pop(); if (s) { dctx.putImageData(s, 0, 0); computeDrawExtent(); render(); } };
+$('btnClearDraw').onclick = () => { undoStack.push(dctx.getImageData(0, 0, drawLayer.width, drawLayer.height)); dctx.clearRect(0, 0, drawLayer.width, drawLayer.height); drawExtentCache = 0; render(); };
+
+/* ---------- 送信データ ---------- */
+function buildJob() {
+  const { w, h, mono } = current;
+  const feed = Math.max(0, Number($('feed').value) || 0);
+  const rows = w + feed;
+  const offset = Math.max(0, Math.min(HEAD_DOTS - h, Math.floor((HEAD_DOTS - h) / 2) + Number($('offAdj').value)));
+  const flip = $('flipV').checked;
+  const raw = new Uint8Array(rows * BYTES_PER_LINE);
+  for (let x = 0; x < w; x++)
+    for (let y = 0; y < h; y++) {
+      if (!mono[y * w + x]) continue;
+      const bit = offset + (flip ? h - 1 - y : y); // 0 = 先頭バイトの最上位ビット
+      raw[x * BYTES_PER_LINE + (bit >> 3)] |= 0x80 >> (bit & 7);
+    }
+  const padded = new Uint8Array(Math.ceil(raw.length / 512) * 512);
+  padded.set(raw);
+  const rawLen = raw.length;
+  const header = new Uint8Array([
+    0x02, 0x80, 0x0c, 0x00, 0x00, 0x00,
+    Number($('ws').value), Number($('density').value),
+    0x80, 0x00,
+    rows & 0xff, (rows >> 8) & 0xff,        // 行数（リトルエンディアン）
+    rawLen & 0xff, (rawLen >> 8) & 0xff,    // バイト数 = 行数×16（リトルエンディアン）
+    0x00, 0x00,
+  ]);
+  const S = (name, bytes, rx, key = false) => ({ name, bytes: Uint8Array.from(bytes), rx, key });
+  const steps = [];
+  if ($('useEscZ').checked) steps.push(S('ESC Z', [0x1b, 0x5a], 1), S('ENQ', [0x05], 6), S('ACK', [0x06], 1));
+  steps.push(S('ESC I', [0x1b, 0x49], 1, true), S('ENQ', [0x05], 8), S('ACK', [0x06], 1));
+  if ($('useEscF').checked) steps.push(S('ESC F', [0x1b, 0x46], 1), S('ENQ', [0x05], 8), S('ACK', [0x06], 1));
+  steps.push(S('ESC P', [0x1b, 0x50], 1), S(`ヘッダー ${rows}行/${rawLen}B`, header, 1, true), S('ESC V', [0x1b, 0x56], 1, true));
+  const nChunks = padded.length / 512;
+  for (let i = 0; i < nChunks; i++) {
+    const st = S(`データ ${i + 1}/${nChunks}`, padded.subarray(i * 512, i * 512 + 512), 1, true);
+    if (i + 1 === nChunks) st.waitMs = 20000; // B10は最後のデータで印刷を始め、終わってから返事をする
+    steps.push(st);
+  }
+  const escB = S('ESC B（印刷）', [0x1b, 0x42], 1);
+  escB.waitMs = 5000;
+  steps.push(escB);
+  return { steps, rows, rawLen };
+}
+
+function describeRx(bytes) {
+  const names = { 0x04: 'EOT', 0x05: 'ENQ', 0x06: 'ACK', 0x15: 'NAK' };
+  const out = [];
+  for (let i = 0; i < bytes.length;) {
+    if (bytes[i] === 0x02 && bytes[i + 1] === 0x80 && i + 3 < bytes.length) {
+      const len = bytes[i + 2] | (bytes[i + 3] << 8);
+      out.push(`[枠 長さ${len}: ${hex(bytes.slice(i + 4, i + 4 + len), 32)}]`);
+      i += 4 + len;
+    } else { out.push(names[bytes[i]] ? `${hex([bytes[i]])}(${names[bytes[i]]})` : hex([bytes[i]])); i++; }
+  }
+  return out.join(' ');
+}
+
+/* ---------- 印刷 ---------- */
+let abort = false, busy = false;
+async function print() {
+  if (!link.open || busy) return;
+  const job = buildJob();
+  const maxRows = Math.round(Number($('maxMm').value) * PX_PER_MM);
+  if (job.rows > maxRows) { status(`ラベルが最大長（${$('maxMm').value}mm）を超えるため印刷しません。開発者向けの「最大長」で変更できます。`, 'err'); return; }
+  busy = true; abort = false; setUi();
+  const mode = $('sendMode').value, rxMs = Number($('rxMs').value) || 2000, gap = Number($('gapMs').value) || 0;
+  const strict = $('strict').checked;
+  status('印刷データを送っています…', 'warn');
+  log(`=== 印刷開始（${mode} / ${job.rows}行） ===`);
+  link.rx = [];
+  try {
+    for (const st of job.steps) {
+      if (abort) throw new Error('中止しました');
+      if (st.waitMs) $('pstatus').textContent = st.name.startsWith('データ') ? '印刷中…' : $('pstatus').textContent;
+      log(`TX [${st.name}] → ${hex(st.bytes)}`, 'tx');
+      await link.write(st.bytes);
+      if (mode === 'adaptive') {
+        const got = await link.waitQuiet(st.waitMs || (st.bytes.length >= 512 ? Math.max(rxMs, 3000) : rxMs), 150);
+        log(`   ↳ ${st.name} の返事: ${got.length ? describeRx(got) : 'なし'}`, got.length ? 'rx' : 'warn');
+        if (got.includes(0x15)) throw new Error(`${st.name} でプリンターがエラーを返しました（NAK）`);
+      } else if (mode === 'handshake') {
+        const got = await link.waitRx(st.rx, rxMs);
+        if (got.includes(0x15)) throw new Error(`${st.name} でプリンターがエラーを返しました（NAK）`);
+        if (got.length < st.rx) {
+          const m = `${st.name}: 応答 ${got.length}/${st.rx}B（${rxMs}ms 待機）`;
+          if (st.key && strict) throw new Error(`${m} → 中止`);
+          log(m, 'warn');
+        }
+      } else if (gap) {
+        await sleep(st.bytes.length >= 512 ? gap * 2 : gap);
+      }
+    }
+    status('印刷が完了しました。', 'ok');
+  } catch (e) {
+    status(`印刷できませんでした: ${e.message}`, 'err');
+  } finally {
+    busy = false; setUi();
+  }
+}
+
+async function stepDiag() {
+  busy = true; abort = false; setUi(); link.rx = [];
+  const waitMs = Math.max(3000, Number($('rxMs').value) || 0);
+  const seq = [['ESC Z', [0x1b, 0x5a]], ['ENQ', [0x05]], ['ACK', [0x06]], ['ESC I', [0x1b, 0x49]], ['ENQ', [0x05]], ['ACK', [0x06]], ['ESC F', [0x1b, 0x46]], ['ENQ', [0x05]], ['ACK', [0x06]]];
+  log(`=== 1コマンドずつ診断（各 ${waitMs}ms まで待つ） ===`);
+  try {
+    for (const [name, b] of seq) {
+      if (abort) throw new Error('中止しました');
+      log(`TX [${name}] → ${hex(b)}`, 'tx');
+      const t0 = Date.now();
+      await link.write(Uint8Array.from(b));
+      const got = await link.waitQuiet(waitMs, 300);
+      log(`   ↳ ${name} の返事: ${got.length ? describeRx(got) + `（${Date.now() - t0}ms）` : 'なし'}`, got.length ? 'rx' : 'warn');
+    }
+    log('=== 診断終了 ===');
+  } catch (e) { log(`診断エラー: ${e.message}`, 'err'); }
+  busy = false; setUi();
+}
+
+/* ---------- UI ---------- */
+function setUi() {
+  $('stDot').className = 'dot' + (busy ? ' busy' : link.open ? ' on' : '');
+  $('stText').textContent = busy ? '送信中…' : link.open ? '接続済み' : '未接続';
+  $('btnConnectBt').disabled = $('btnConnectCom').disabled = link.open;
+  $('btnDisconnect').disabled = !link.open || busy;
+  $('btnPrint').disabled = $('btnStepDiag').disabled = $('btnHex').disabled = !link.open || busy;
+  $('btnStop').hidden = !busy;
+}
+/** 入力値に合わせて表示を切り替える */
+function syncUi() {
+  const manual = $('sizeMode').value === 'manual';
+  $('fillBox').hidden = manual; $('sizeBox').hidden = !manual;
+  $('lenBox').hidden = $('lenMode').value !== 'fixed';
+  $('qrFreeBox').hidden = $('qrPos').value !== 'free';
+  document.querySelectorAll('.seg').forEach(seg => {
+    const v = $(seg.dataset.for).value;
+    seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  });
+  const lbl = { fill: 'fillVal', lineSpace: 'lsVal', letterSp: 'lsp', pen: 'penVal', th: 'thVal', offAdj: 'offVal' };
+  for (const [id, sp] of Object.entries(lbl)) $(sp).textContent = $(id).value;
+  preview.classList.toggle('drawing', isTab('pDraw'));
+  preview.classList.toggle('moving', isTab('pQr') && $('qrOn').checked);
+  $('mHint').textContent = isTab('pDraw') ? 'プレビューに描けます' : (isTab('pQr') && $('qrOn').checked) ? 'QRをドラッグで移動できます' : '';
+}
+
+async function connect(kind) {
+  try {
+    await link.connect(kind);
+    status(`接続しました（${kind === 'bt' ? 'Bluetooth' : 'COMポート'}）。印刷できます。`, 'ok');
+  } catch (e) {
+    status(`接続できませんでした: ${e.message}`, 'err');
+    await link.disconnect();
+  }
+  setUi();
+}
+$('btnConnectBt').onclick = () => connect('bt');
+$('btnConnectCom').onclick = () => connect('com');
+$('btnDisconnect').onclick = async () => { await link.disconnect(); status('切断しました。'); setUi(); };
+$('btnPrint').onclick = print;
+$('btnStop').onclick = () => { abort = true; };
+$('btnStepDiag').onclick = stepDiag;
+$('btnHex').onclick = async () => {
+  const s = $('hexIn').value.replace(/0x/gi, '').replace(/[^0-9a-f]/gi, '');
+  if (!s || s.length % 2) { log('16進の桁数が正しくありません', 'err'); return; }
+  const b = new Uint8Array(s.match(/../g).map(v => parseInt(v, 16)));
+  log(`TX [手動] → ${hex(b, 64)}`, 'tx');
+  try { await link.write(b); } catch (e) { log(`送信エラー: ${e.message}`, 'err'); }
+};
+$('btnDry').onclick = () => {
+  const job = buildJob();
+  log(`=== 送信内容（${job.steps.length}ステップ） ===`);
+  job.steps.forEach((s, i) => log(`#${i + 1} [${s.name}] ${hex(s.bytes)}`, 'tx'));
+};
+$('btnBin').onclick = () => {
+  const job = buildJob();
+  const all = new Uint8Array(job.steps.reduce((n, s) => n + s.bytes.length, 0)); let o = 0;
+  job.steps.forEach(s => { all.set(s.bytes, o); o += s.bytes.length; });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([all], { type: 'application/octet-stream' }));
+  a.download = `mep-b10-job-${job.rows}rows.bin`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  log(`送信データ ${all.length}B を保存しました`);
+};
+$('btnClearLog').onclick = () => { $('log').textContent = ''; };
+$('btnResetSettings').onclick = () => {
+  if (!confirm('文字・QR・ラベル設定を初期値に戻します（上下位置の補正と通信設定はそのまま）。よろしいですか？')) return;
+  const keep = new Set(['offAdj', 'flipV', 'sendMode', 'rxMs', 'gapMs', 'maxMm', 'feed', 'ws', 'baud', 'useEscZ', 'useEscF', 'strict', 'dtr']);
+  const o = {}; for (const [k, v] of Object.entries(DEFAULTS)) if (!keep.has(k)) o[k] = v;
+  applySettings(o); saveSettings(); render();
+};
+
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === b.dataset.tab));
+  syncUi(); render();
+});
+document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  $(seg.dataset.for).value = b.dataset.v;
+  syncUi(); saveSettings(); render();
+}));
+const NO_RENDER = new Set(['hexIn', 'baud', 'rxMs', 'gapMs', 'maxMm', 'pen', 'sendMode', 'useEscZ', 'useEscF', 'strict', 'dtr', 'density', 'ws', 'feed']);
+document.querySelectorAll('input,select,textarea').forEach(el => {
+  if (el.id === 'hexIn') return;
+  el.addEventListener('input', () => { syncUi(); if (!NO_RENDER.has(el.id)) render(); });
+  el.addEventListener('change', saveSettings);
+});
+
+loadSettings();
+if (!('serial' in navigator)) status('このブラウザは Web Serial API に対応していません。Windows の Chrome か Edge で開いてください。', 'err');
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(render);
+render(); setUi();
+</script>
+</body>
+</html>
